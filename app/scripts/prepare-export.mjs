@@ -6,6 +6,7 @@ const siteUrl = new URL(
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://satsagency.it",
 );
 const customDomain = process.env.NEXT_PUBLIC_CUSTOM_DOMAIN?.trim();
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.trim() || "";
 
 if (customDomain) {
   if (customDomain !== siteUrl.hostname) {
@@ -22,7 +23,7 @@ const robots =
     : [
         "User-agent: *",
         "Allow: /",
-        "Disallow: /beta/",
+        `Disallow: ${basePath}/beta/`,
         "Disallow: /it/dashboard/",
         "Disallow: /en/dashboard/",
         "",

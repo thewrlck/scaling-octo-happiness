@@ -107,7 +107,8 @@ jobs:
       - name: Build production site
         working-directory: source-production/app
         env:
-          NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io
+          NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}
           NEXT_PUBLIC_AGENCY_NPUB: ${{ vars.SATSAGENCY_AGENCY_NPUB }}
         run: pnpm build
       - name: Build isolated beta site
@@ -115,8 +116,8 @@ jobs:
         env:
           NEXT_PUBLIC_DEPLOYMENT: beta
           NEXT_PUBLIC_NOSTR_NAMESPACE: satsagency-beta
-          NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/beta
-          NEXT_PUBLIC_BASE_PATH: /beta
+          NEXT_PUBLIC_SITE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/beta
+          NEXT_PUBLIC_BASE_PATH: /${{ github.event.repository.name }}/beta
           NEXT_PUBLIC_AGENCY_NPUB: ${{ vars.SATSAGENCY_BETA_AGENCY_NPUB }}
           NEXT_PUBLIC_NOSTR_RELAYS: ${{ vars.SATSAGENCY_BETA_NOSTR_RELAYS || 'wss://relay.damus.io,wss://nos.lol,wss://relay.primal.net' }}
           NEXT_PUBLIC_DM_RELAYS: ${{ vars.SATSAGENCY_BETA_DM_RELAYS || 'wss://relay.nostr.band' }}
