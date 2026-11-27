@@ -19,13 +19,10 @@ try {
 
 if (deployment === "beta") {
   const productionValue = process.env.PRODUCTION_AGENCY_NPUB?.trim();
-  if (!productionValue) {
-    throw new Error(
-      "PRODUCTION_AGENCY_NPUB is required to validate beta isolation.",
+  if (productionValue && value === productionValue) {
+    console.warn(
+      "Beta is using the production Agency npub. Protocol namespaces remain isolated, but both environments share signing authority.",
     );
-  }
-  if (value === productionValue) {
-    throw new Error("Beta and production must use different Agency npubs.");
   }
 }
 

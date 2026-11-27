@@ -17,7 +17,7 @@ services:
       NEXT_PUBLIC_NOSTR_RELAYS: "ws://127.0.0.1:7000"
       NEXT_PUBLIC_DM_RELAYS: "ws://127.0.0.1:7000"
       NEXT_PUBLIC_BLOSSOM_URL: "http://127.0.0.1:3002"
-      NEXT_PUBLIC_AGENCY_NPUB: "${SANDBOX_AGENCY_NPUB:-npub100c3wkfrgvn3j0dzm2v6dmcu8w4en7d23gzyq4llnmz4fesy0z7qrhh55l}"
+      NEXT_PUBLIC_AGENCY_NPUB: "${SANDBOX_AGENCY_NPUB:?SANDBOX_AGENCY_NPUB is required}"
       NOSTR_RELAYS_INTERNAL: "ws://relay:8080"
       WATCHPACK_POLLING: "true"
     ports:

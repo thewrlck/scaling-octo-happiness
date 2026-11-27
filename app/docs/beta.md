@@ -12,7 +12,7 @@ Beta builds use:
 - the NIP-32 label namespace `satsagency-beta.community`;
 - NIP-17 subjects prefixed with `satsagency-beta:`;
 - local browser cache keys prefixed with `satsagency-beta`;
-- a dedicated Agency npub;
+- an independently configurable Agency npub;
 - `noindex, nofollow` metadata and a `Disallow: /` robots policy;
 - no production Plausible analytics.
 
@@ -27,7 +27,7 @@ Blossom objects.
 
 ## Configure
 
-Create a disposable Agency signer for beta and copy the example:
+Copy the example configuration:
 
 ```bash
 cp beta.env.example beta.env
@@ -36,7 +36,7 @@ cp beta.env.example beta.env
 Set:
 
 - `NEXT_PUBLIC_SITE_URL` to the beta HTTPS origin;
-- `NEXT_PUBLIC_AGENCY_NPUB` to the dedicated beta Agency npub;
+- `NEXT_PUBLIC_AGENCY_NPUB` to the Agency npub used by the beta;
 - the desired public relay and Blossom endpoints.
 
 Never place an `nsec`, raw private key or signer secret in this file. Every
@@ -48,13 +48,14 @@ Load the environment before validation and build:
 set -a
 source beta.env
 set +a
-PRODUCTION_AGENCY_NPUB=npub1... node scripts/validate-agency-npub.mjs
+node scripts/validate-agency-npub.mjs
 pnpm build
 ```
 
 The build fails if beta tries to use the production namespace, production site
-origin, or omits its Agency npub. Supplying `PRODUCTION_AGENCY_NPUB` to the
-validation command also prevents accidental reuse of the production identity.
+origin, or omits its Agency npub. Reusing the production npub is supported
+because protocol namespaces isolate the data, but validation prints a warning:
+both environments then share the same signing authority and security boundary.
 
 ## Branches and GitHub Pages
 
@@ -79,8 +80,8 @@ git push -u origin beta
 
 Add these GitHub Actions variables to the single repository:
 
-- `SATSAGENCY_BETA_AGENCY_NPUB`: the dedicated beta npub;
-- `SATSAGENCY_AGENCY_NPUB`: the production npub, also used to reject reuse;
+- `SATSAGENCY_BETA_AGENCY_NPUB`: the beta npub; it may equal production;
+- `SATSAGENCY_AGENCY_NPUB`: the production npub;
 - optionally `SATSAGENCY_BETA_NOSTR_RELAYS`;
 - optionally `SATSAGENCY_BETA_DM_RELAYS`;
 - optionally `SATSAGENCY_BETA_BLOSSOM_URL`.

@@ -46,11 +46,9 @@ identity; publishing and private messaging currently require NIP-46 or NIP-07.
 
 ## Configuration
 
-Public defaults live in `src/config/site.ts`. The official Agency identity is:
-
-```text
-npub100c3wkfrgvn3j0dzm2v6dmcu8w4en7d23gzyq4llnmz4fesy0z7qrhh55l
-```
+Public endpoint defaults live in `src/config/site.ts`. There is no default
+Agency identity: every environment must provide `NEXT_PUBLIC_AGENCY_NPUB` at
+build time.
 
 Protocol drafts are documented in `docs/protocol/`.
 Release readiness is tracked in `docs/release-checklist.md`.

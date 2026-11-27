@@ -25,17 +25,8 @@ function relayList(value: string | undefined, fallback: readonly string[]) {
   return relays && relays.length > 0 ? [...new Set(relays)] : [...fallback];
 }
 
-const defaultAgencyNpub =
-  "npub100c3wkfrgvn3j0dzm2v6dmcu8w4en7d23gzyq4llnmz4fesy0z7qrhh55l";
-const agencyNpub =
-  process.env.NEXT_PUBLIC_AGENCY_NPUB?.trim() || defaultAgencyNpub;
-
-if (
-  deploymentEnvironment === "beta" &&
-  !process.env.NEXT_PUBLIC_AGENCY_NPUB?.trim()
-) {
-  throw new Error("BETA_AGENCY_NPUB_IS_REQUIRED");
-}
+const agencyNpub = process.env.NEXT_PUBLIC_AGENCY_NPUB?.trim();
+if (!agencyNpub) throw new Error("AGENCY_NPUB_IS_REQUIRED");
 
 function decodeAgencyNpub(value: string) {
   try {

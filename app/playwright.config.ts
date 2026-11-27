@@ -1,4 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { testAgencyNpub } from "./tests/fixtures/agency.mjs";
+
+process.env.NEXT_PUBLIC_AGENCY_NPUB ??= testAgencyNpub;
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -27,6 +30,7 @@ export default defineConfig({
     reuseExistingServer: false,
     env: {
       NEXT_PUBLIC_E2E: "1",
+      NEXT_PUBLIC_AGENCY_NPUB: testAgencyNpub,
       PORT: "3100",
     },
   },

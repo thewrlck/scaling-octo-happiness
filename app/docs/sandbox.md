@@ -13,16 +13,7 @@ Every published profile, label, inbox list and encrypted gift wrap stays in the
 local relay. Uploaded media stays in the local Blossom volume. All ports bind
 to loopback and are not exposed on the LAN.
 
-## Start with the default Agency identity
-
-```bash
-pnpm sandbox:up
-```
-
-This is useful for sponsor and community testing. The default Agency npub is
-the production public identity, so Agency actions still require its real signer.
-
-## Use a disposable Agency identity
+## Configure the Agency identity
 
 Create or select a disposable account in nos2x. Keep its secret in the extension:
 the application and Docker only need its public `npub`.
@@ -30,12 +21,16 @@ the application and Docker only need its public `npub`.
 Generate the sandbox environment file:
 
 ```bash
-pnpm sandbox:identity -- npub1... > sandbox.env
+pnpm sandbox:identity -- "$AGENCY_NPUB" > sandbox.env
 pnpm sandbox:up:configured
 ```
 
 `sandbox.env` is ignored by Git. It contains public identity values only; never
 put an `nsec` or a raw secret key in it.
+
+There is no default Agency identity. Starting the compose stack without
+`SANDBOX_AGENCY_NPUB` fails immediately instead of silently using another
+environment's identity.
 
 The orange **LOCAL SANDBOX** banner confirms that the app was compiled with
 isolated endpoints. If the Agency npub changes, restart the app because

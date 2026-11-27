@@ -13,9 +13,8 @@ import {
 
 const output = resolve("src/generated/public-profiles.json");
 const sitemapOutput = resolve("public/sitemap.xml");
-const agencyNpub =
-  process.env.NEXT_PUBLIC_AGENCY_NPUB ??
-  "npub100c3wkfrgvn3j0dzm2v6dmcu8w4en7d23gzyq4llnmz4fesy0z7qrhh55l";
+const agencyNpub = process.env.NEXT_PUBLIC_AGENCY_NPUB?.trim();
+if (!agencyNpub) throw new Error("AGENCY_NPUB_IS_REQUIRED");
 const decodedAgency = nip19.decode(agencyNpub);
 if (decodedAgency.type !== "npub" || typeof decodedAgency.data !== "string") {
   throw new Error("INVALID_AGENCY_NPUB");
