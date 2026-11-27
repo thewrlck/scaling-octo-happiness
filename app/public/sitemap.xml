@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://satsagency.it/it/</loc></url>
-  <url><loc>https://satsagency.it/it/communities/</loc></url>
-  <url><loc>https://satsagency.it/it/connect/</loc></url>
-  <url><loc>https://satsagency.it/it/privacy/</loc></url>
-  <url><loc>https://satsagency.it/en/</loc></url>
-  <url><loc>https://satsagency.it/en/communities/</loc></url>
-  <url><loc>https://satsagency.it/en/connect/</loc></url>
-  <url><loc>https://satsagency.it/en/privacy/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/it/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/it/communities/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/it/connect/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/it/privacy/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/en/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/en/communities/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/en/connect/</loc></url>
+  <url><loc>https://thewrlck.github.io/scaling-octo-happiness/beta/en/privacy/</loc></url>
 </urlset>

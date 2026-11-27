@@ -60,9 +60,10 @@ validation command also prevents accidental reuse of the production identity.
 
 The repository has two source branches:
 
-- `main`: production source, exported at `https://satsagency.it/`;
-- `beta`: beta source, exported with `basePath=/beta` at
-  `https://satsagency.it/beta/`.
+- `main`: production source, exported at
+  `https://OWNER.github.io/REPOSITORY/`;
+- `beta`: beta source, exported with `basePath=/REPOSITORY/beta` at
+  `https://OWNER.github.io/REPOSITORY/beta/`.
 
 GitHub Pages accepts only one deployed artifact per repository. The combined
 workflow therefore checks out both branches, builds them independently, copies
