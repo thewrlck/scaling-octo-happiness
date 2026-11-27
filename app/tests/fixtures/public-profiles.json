@@ -1,0 +1,68 @@
+[
+  {
+    "schema": "satsagency.community",
+    "version": 1,
+    "pubkey": "79be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798",
+    "eventId": "1111111111111111111111111111111111111111111111111111111111111111",
+    "name": "BitPolito Public",
+    "slug": "bitpolito-public",
+    "summary": "Profilo pubblico verificato usato per il test statico.",
+    "description": "Community universitaria Bitcoin-only con incontri, formazione tecnica e contenuti pubblici verificabili.",
+    "logo": {
+      "url": "https://cdn.example.com/bitpolito-logo.png",
+      "alt": "Logo BitPolito Public"
+    },
+    "cover": {
+      "url": "https://cdn.example.com/bitpolito-cover.jpg",
+      "alt": "Evento BitPolito Public"
+    },
+    "website": "https://example.com/bitpolito",
+    "publicContact": "hello@example.com",
+    "languages": ["it", "en"],
+    "location": {
+      "city": "Torino",
+      "country": "IT"
+    },
+    "categories": ["Education", "Meetup"],
+    "channels": [
+      {
+        "id": "meetup",
+        "type": "meetup",
+        "mode": "offline",
+        "name": "Meetup universitario",
+        "reach": 90,
+        "unit": "partecipanti",
+        "updatedAt": 1795564800
+      }
+    ],
+    "verified": true
+  },
+  {
+    "schema": "satsagency.community",
+    "version": 1,
+    "pubkey": "c6047f9441ed7d6d3045406e95c07cd85c778e4b8cef3ca7abac09b95c709ee5",
+    "eventId": "2222222222222222222222222222222222222222222222222222222222222222",
+    "name": "Bitcoin Valley Preview",
+    "slug": "bitcoin-valley-preview",
+    "summary": "Profilo pubblico valido ancora in attesa di verifica.",
+    "description": "Community territoriale Bitcoin-only pubblicata su Nostr e ancora in attesa dell’attestazione Agency.",
+    "languages": ["it"],
+    "location": {
+      "city": "Trento",
+      "country": "IT"
+    },
+    "categories": ["Territory", "Events"],
+    "channels": [
+      {
+        "id": "events",
+        "type": "event",
+        "mode": "offline",
+        "name": "Eventi territoriali",
+        "reach": 260,
+        "unit": "presenze medie",
+        "updatedAt": 1795564800
+      }
+    ],
+    "verified": false
+  }
+]

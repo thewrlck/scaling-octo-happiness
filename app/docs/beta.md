@@ -1,0 +1,90 @@
+# Public beta
+
+The beta uses public Nostr relays and a public Blossom server, while remaining
+logically separate from production.
+
+## Isolation
+
+Beta builds use:
+
+- payload schemas under `satsagency-beta.*`;
+- the replaceable profile coordinate `d = satsagency-beta:profile`;
+- the NIP-32 label namespace `satsagency-beta.community`;
+- NIP-17 subjects prefixed with `satsagency-beta:`;
+- local browser cache keys prefixed with `satsagency-beta`;
+- a dedicated Agency npub;
+- `noindex, nofollow` metadata and a `Disallow: /` robots policy;
+- no production Plausible analytics.
+
+Production continues to read and publish only `satsagency.*` events with
+`d = profile`. It therefore ignores beta profiles, labels, campaigns, proposals
+and chat messages even when both environments use the same public relays.
+
+Blossom objects are content-addressed public files. A beta upload may exist on
+the same Blossom server, but production cannot discover it unless a production
+event explicitly references its URL. The application does not delete remote
+Blossom objects.
+
+## Configure
+
+Create a disposable Agency signer for beta and copy the example:
+
+```bash
+cp beta.env.example beta.env
+```
+
+Set:
+
+- `NEXT_PUBLIC_SITE_URL` to the beta HTTPS origin;
+- `NEXT_PUBLIC_AGENCY_NPUB` to the dedicated beta Agency npub;
+- the desired public relay and Blossom endpoints.
+
+Never place an `nsec`, raw private key or signer secret in this file. Every
+`NEXT_PUBLIC_*` value is embedded in the browser bundle.
+
+Load the environment before validation and build:
+
+```bash
+set -a
+source beta.env
+set +a
+PRODUCTION_AGENCY_NPUB=npub1... node scripts/validate-agency-npub.mjs
+pnpm build
+```
+
+The build fails if beta tries to use the production namespace, production site
+origin, or omits its Agency npub. Supplying `PRODUCTION_AGENCY_NPUB` to the
+validation command also prevents accidental reuse of the production identity.
+
+## Branches and GitHub Pages
+
+The repository has two source branches:
+
+- `main`: production source, exported at `https://satsagency.it/`;
+- `beta`: beta source, exported with `basePath=/beta` at
+  `https://satsagency.it/beta/`.
+
+GitHub Pages accepts only one deployed artifact per repository. The combined
+workflow therefore checks out both branches, builds them independently, copies
+the beta export under the production export's `out/beta/` directory, and
+deploys the resulting single artifact.
+
+Create the beta branch after these changes reach `main`:
+
+```bash
+git switch main
+git switch -c beta
+git push -u origin beta
+```
+
+Add these GitHub Actions variables to the single repository:
+
+- `SATSAGENCY_BETA_AGENCY_NPUB`: the dedicated beta npub;
+- `SATSAGENCY_AGENCY_NPUB`: the production npub, also used to reject reuse;
+- optionally `SATSAGENCY_BETA_NOSTR_RELAYS`;
+- optionally `SATSAGENCY_BETA_DM_RELAYS`;
+- optionally `SATSAGENCY_BETA_BLOSSOM_URL`.
+
+No additional repository, deploy token, custom domain or DNS record is needed.
+Pushes to either `main` or `beta` rebuild and deploy both versions, preventing
+one environment from removing the other from Pages.

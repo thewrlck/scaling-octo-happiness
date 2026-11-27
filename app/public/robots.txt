@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /it/dashboard/
+Disallow: /en/dashboard/
+
+Sitemap: https://satsagency.it/sitemap.xml

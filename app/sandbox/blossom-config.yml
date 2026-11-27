@@ -1,0 +1,51 @@
+port: 3000
+host: 0.0.0.0
+
+database:
+  path: data/sqlite.db
+
+storage:
+  backend: local
+  local:
+    dir: ./data/blobs
+  removeWhenNoOwners: true
+  rules:
+    - type: "image/*"
+      expiration: 7 days
+    - type: "*"
+      expiration: 1 day
+
+upload:
+  enabled: true
+  requireAuth: true
+  maxSize: 52428800
+  workers: 2
+  maxJobsPerWorker: 2
+  requirePubkeyInRule: false
+
+mirror:
+  enabled: false
+
+delete:
+  requireAuth: true
+
+list:
+  enabled: true
+  requireAuth: false
+  allowListOthers: true
+
+media:
+  enabled: false
+  requirePubkeyInRule: false
+
+prune:
+  initialDelayMs: 60000
+  intervalMs: 30000
+  batchSize: 1000
+
+landing:
+  enabled: true
+  title: "Sats Agency sandbox media"
+
+report:
+  enabled: false
