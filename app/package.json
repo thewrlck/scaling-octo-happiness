@@ -10,7 +10,7 @@
     "validate:export": "node scripts/validate-export.mjs",
     "start": "next dev",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "pretest:e2e": "node scripts/clean-next.mjs",
     "test:e2e": "playwright test",
