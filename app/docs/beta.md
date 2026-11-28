@@ -88,5 +88,21 @@ Add these GitHub Actions variables to the single repository:
 - optionally `SATSAGENCY_BETA_BLOSSOM_URL`.
 
 No additional repository, deploy token, custom domain or DNS record is needed.
-Pushes to either `main` or `beta` rebuild and deploy both versions, preventing
-one environment from removing the other from Pages.
+Pushes to either `main` or `beta` rebuild the beta and deploy the combined
+Pages artifact. Production is included only when its release gate is enabled.
+
+## Production release gate
+
+Production is disabled by default. If the repository variable
+`SATSAGENCY_PRODUCTION_ENABLED` is missing or differs from the exact lowercase
+string `true`, the workflow publishes only a noindex “Coming soon” page at the
+site root while keeping `/beta/` available.
+
+To release production:
+
+1. Open **Settings → Secrets and variables → Actions → Variables**.
+2. Create `SATSAGENCY_PRODUCTION_ENABLED` with value `true`.
+3. Run the Pages workflow manually or push to `main`.
+
+Setting it back to `false` and running the workflow replaces production with
+the holding page again.
