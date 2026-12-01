@@ -7,6 +7,7 @@ import {
 import { siteConfig } from "@/config/site";
 
 const MAX_DM_RELAYS = 3;
+const MAX_RESOLVED_DM_RELAYS = 5;
 
 function normalizeRelay(value: string) {
   try {
@@ -57,6 +58,16 @@ export function parseDmRelayList(event: Event, pubkey: string): string[] {
   ].slice(0, MAX_DM_RELAYS);
 }
 
+export function mergeDmRelays(
+  advertised: readonly string[],
+  fallback: readonly string[] = siteConfig.dmFallbackRelays,
+) {
+  return [...new Set([...advertised, ...fallback])].slice(
+    0,
+    MAX_RESOLVED_DM_RELAYS,
+  );
+}
+
 export async function resolveDmRelays(pubkey: string): Promise<string[]> {
   if (process.env.NEXT_PUBLIC_E2E === "1") {
     return [...siteConfig.dmFallbackRelays];
@@ -79,9 +90,7 @@ export async function resolveDmRelays(pubkey: string): Promise<string[]> {
           b.created_at - a.created_at || a.id.localeCompare(b.id),
       )[0];
     const advertised = newest ? parseDmRelayList(newest, pubkey) : [];
-    return advertised.length > 0
-      ? advertised
-      : [...siteConfig.dmFallbackRelays];
+    return mergeDmRelays(advertised);
   } finally {
     pool.close(discoveryRelays);
   }

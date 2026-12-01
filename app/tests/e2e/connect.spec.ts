@@ -21,7 +21,7 @@ test("connects and disconnects a NIP-07 identity", async ({ page }) => {
     "Firma valida e round trip NIP-44 completato",
   );
   await page.getByRole("button", { name: "Pubblica lista inbox" }).click();
-  await expect(page.getByText("Lista inbox pubblicata su 4 relay")).toBeVisible();
+  await expect(page.getByText("Lista inbox pubblicata su 3 relay")).toBeVisible();
 
   await page.reload();
   await expect(

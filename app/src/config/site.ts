@@ -51,7 +51,9 @@ const publicRelays = relayList(process.env.NEXT_PUBLIC_NOSTR_RELAYS, [
   "wss://relay.primal.net",
 ]);
 const dmFallbackRelays = relayList(process.env.NEXT_PUBLIC_DM_RELAYS, [
-  "wss://relay.nostr.band",
+  "wss://relay.damus.io",
+  "wss://nos.lol",
+  "wss://relay.primal.net",
 ]);
 const blossomFallback =
   process.env.NEXT_PUBLIC_BLOSSOM_URL ?? "https://blossom.primal.net";

@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { finalizeEvent, generateSecretKey, getPublicKey } from "nostr-tools";
-import { createDmRelayListEvent, parseDmRelayList } from "./dm-relays";
+import {
+  createDmRelayListEvent,
+  mergeDmRelays,
+  parseDmRelayList,
+} from "./dm-relays";
 
 describe("parseDmRelayList", () => {
   it("accepts a signed kind 10050 and normalizes at most three relays", () => {
@@ -57,5 +61,14 @@ describe("parseDmRelayList", () => {
       ["relay", "wss://one.example.com"],
       ["relay", "wss://two.example.com"],
     ]);
+  });
+
+  it("keeps configured fallbacks when an advertised inbox relay fails", () => {
+    expect(
+      mergeDmRelays(
+        ["wss://recipient.example"],
+        ["wss://relay.damus.io", "wss://recipient.example"],
+      ),
+    ).toEqual(["wss://recipient.example", "wss://relay.damus.io"]);
   });
 });
