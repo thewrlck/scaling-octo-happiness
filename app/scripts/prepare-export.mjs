@@ -5,6 +5,7 @@ const deployment = process.env.NEXT_PUBLIC_DEPLOYMENT?.trim() ?? "production";
 const siteUrl = new URL(
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://satsagency.it",
 );
+const publicSiteUrl = siteUrl.href.replace(/\/+$/, "");
 const customDomain = process.env.NEXT_PUBLIC_CUSTOM_DOMAIN?.trim();
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH?.trim() || "";
 
@@ -27,7 +28,7 @@ const robots =
         "Disallow: /it/dashboard/",
         "Disallow: /en/dashboard/",
         "",
-        `Sitemap: ${siteUrl.origin}/sitemap.xml`,
+        `Sitemap: ${publicSiteUrl}/sitemap.xml`,
         "",
       ].join("\n");
 

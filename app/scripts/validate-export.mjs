@@ -5,6 +5,7 @@ const out = resolve("out");
 const siteUrl = new URL(
   process.env.NEXT_PUBLIC_SITE_URL?.trim() || "https://satsagency.it",
 );
+const publicSiteUrl = siteUrl.href.replace(/\/+$/, "");
 const customDomain = process.env.NEXT_PUBLIC_CUSTOM_DOMAIN?.trim();
 
 async function requireFile(path) {
@@ -60,7 +61,7 @@ const profiles = JSON.parse(
 for (const profile of profiles) {
   const route = `${profile.slug}-${profile.pubkey.slice(0, 8)}`;
   for (const locale of ["it", "en"]) {
-    const url = `${siteUrl.origin}/${locale}/community/${route}/`;
+    const url = `${publicSiteUrl}/${locale}/community/${route}/`;
     assert(
       sitemap.includes(url) === (profile.verified === true),
       `sitemap verification mismatch for ${url}`,
