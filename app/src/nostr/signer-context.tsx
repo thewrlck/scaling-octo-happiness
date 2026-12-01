@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from "react";
 import { siteConfig } from "@/config/site";
+import { protocolNamespace } from "@/config/protocol";
 
 export type SignerType = "nip07" | "nip46" | "nip55";
 
@@ -45,8 +46,8 @@ type SignerContextValue = {
 
 const SignerContext = createContext<SignerContextValue | null>(null);
 
-const SESSION_KEY = "satsagency-signer-session";
-const NIP46_PAYLOAD_KEY = "satsagency-nip46-payload";
+const SESSION_KEY = `${protocolNamespace}-signer-session`;
+const NIP46_PAYLOAD_KEY = `${protocolNamespace}-nip46-payload`;
 
 function unsignedWithPubkey(
   template: EventTemplate,
@@ -133,6 +134,23 @@ export function SignerProvider({ children }: { children: ReactNode }) {
     setSession(next);
     window.localStorage.setItem(SESSION_KEY, JSON.stringify(next));
   }, []);
+
+  const requireActiveNip07Identity = useCallback(
+    async (expectedPubkey: string) => {
+      if (!window.nostr) throw new Error("NIP-07_EXTENSION_MISSING");
+      const activePubkey = await window.nostr.getPublicKey();
+      if (!/^[a-f0-9]{64}$/.test(activePubkey)) {
+        throw new Error("INVALID_SIGNER_PUBKEY");
+      }
+      if (activePubkey !== expectedPubkey) {
+        persistSession({ type: "nip07", pubkey: activePubkey });
+        setError("SIGNER_IDENTITY_CHANGED_RETRY");
+        throw new Error("SIGNER_IDENTITY_CHANGED_RETRY");
+      }
+      return activePubkey;
+    },
+    [persistSession],
+  );
 
   const connectNip07 = useCallback(async () => {
     setConnecting(true);
@@ -239,13 +257,15 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       }
 
       if (session.type === "nip07") {
-        if (!window.nostr) throw new Error("NIP-07_EXTENSION_MISSING");
-        const signed = await window.nostr.signEvent(template);
-        if (
-          signed.pubkey !== session.pubkey ||
-          (process.env.NEXT_PUBLIC_E2E !== "1" && !verifyEvent(signed))
-        ) {
+        const nostr = window.nostr;
+        if (!nostr) throw new Error("NIP-07_EXTENSION_MISSING");
+        const activePubkey = await requireActiveNip07Identity(session.pubkey);
+        const signed = await nostr.signEvent(template);
+        if (signed.pubkey !== activePubkey) {
           throw new Error("SIGNER_IDENTITY_MISMATCH");
+        }
+        if (process.env.NEXT_PUBLIC_E2E !== "1" && !verifyEvent(signed)) {
+          throw new Error("INVALID_SIGNER_SIGNATURE");
         }
         return signed;
       }
@@ -261,7 +281,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
 
       throw new Error("SIGNING_REQUIRES_SIGNER_CALLBACK");
     },
-    [ndkSigner, session],
+    [ndkSigner, requireActiveNip07Identity, session],
   );
 
   const encrypt = useCallback(
@@ -277,6 +297,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
         return window.__satsagencyE2ESigner.encrypt(pubkey, plaintext);
       }
       if (session.type === "nip07") {
+        await requireActiveNip07Identity(session.pubkey);
         if (!window.nostr?.nip44) throw new Error("NIP44_NOT_SUPPORTED");
         return window.nostr.nip44.encrypt(pubkey, plaintext);
       }
@@ -289,7 +310,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       }
       throw new Error("NIP55_CALLBACK_REQUIRED");
     },
-    [ndkSigner, session],
+    [ndkSigner, requireActiveNip07Identity, session],
   );
 
   const decrypt = useCallback(
@@ -305,6 +326,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
         return window.__satsagencyE2ESigner.decrypt(pubkey, ciphertext);
       }
       if (session.type === "nip07") {
+        await requireActiveNip07Identity(session.pubkey);
         if (!window.nostr?.nip44) throw new Error("NIP44_NOT_SUPPORTED");
         return window.nostr.nip44.decrypt(pubkey, ciphertext);
       }
@@ -317,7 +339,7 @@ export function SignerProvider({ children }: { children: ReactNode }) {
       }
       throw new Error("NIP55_CALLBACK_REQUIRED");
     },
-    [ndkSigner, session],
+    [ndkSigner, requireActiveNip07Identity, session],
   );
 
   const logout = useCallback(() => {

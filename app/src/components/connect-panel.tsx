@@ -96,9 +96,14 @@ export function ConnectPanel({ locale }: { locale: Locale }) {
       setDiagnostic("success");
     } catch (cause) {
       setDiagnostic("error");
+      const code = cause instanceof Error ? cause.message : "";
       setNotice(
-        cause instanceof Error
-          ? cause.message
+        code === "SIGNER_IDENTITY_CHANGED_RETRY"
+          ? locale === "it"
+            ? "L’account attivo nel signer è cambiato. Identità aggiornata: ripeti l’azione."
+            : "The active signer account changed. Identity updated: try the action again."
+          : cause instanceof Error
+            ? cause.message
           : locale === "it"
             ? "Diagnostica signer non riuscita."
             : "Signer diagnostic failed.",

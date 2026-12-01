@@ -59,6 +59,32 @@ test("reconciles a stored NIP-07 session with the active extension account", asy
   expect(storedPubkey).toBe(testPubkey);
 });
 
+test("stops and refreshes the session when the NIP-07 account changes before signing", async ({
+  page,
+}) => {
+  await installNip07Mock(page);
+  await page.goto("/it/connect/");
+  await page.getByRole("button", { name: "Usa l’estensione" }).click();
+
+  const changedPubkey = "a".repeat(64);
+  await page.evaluate((pubkey) => {
+    if (!window.nostr) throw new Error("NIP-07 mock missing");
+    window.nostr.getPublicKey = async () => pubkey;
+  }, changedPubkey);
+
+  await page.getByRole("button", { name: "Esegui verifica" }).click();
+  await expect(page.locator(".form-notice[role='alert']")).toContainText(
+    "L’account attivo nel signer è cambiato",
+  );
+  const storedPubkey = await page.evaluate(
+    () =>
+      JSON.parse(
+        window.localStorage.getItem("satsagency-signer-session") ?? "{}",
+      ).pubkey,
+  );
+  expect(storedPubkey).toBe(changedPubkey);
+});
+
 test("explains when a NIP-07 extension is missing", async ({ page }) => {
   await page.goto("/it/connect/");
   await expect(page.locator("html")).toHaveAttribute("data-app-ready", "true");
