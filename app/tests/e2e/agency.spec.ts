@@ -61,67 +61,42 @@ test("recognizes the official Sats Agency identity", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Lightning launch" }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Inoltra proposta" })
-    .first()
-    .click();
-  await expect(page.locator(".form-notice[role='status']")).toContainText(
-    "Proposta cifrata inoltrata",
-  );
-  await expect(page.getByRole("button", { name: "Inoltrata" })).toBeDisabled();
-
   await expect(
-    page.getByText("Possiamo anticipare il primo meetup?"),
+    page.getByText("Apri una conversazione per inoltrare proposte"),
   ).toBeVisible();
-  await expect(page.getByText(/BitPolito · 60% · accettata/)).toBeVisible();
+  await expect(page.getByText(/BitPolito · accettata/)).toBeVisible();
+  await page.getByRole("button", { name: "Gestisci nella chat sponsor" }).click();
+  await expect(page.getByRole("dialog", { name: "Chat" })).toBeVisible();
   await expect(
-    page.getByText("Possiamo confermare la venue entro venerdì."),
+    page.getByRole("dialog", { name: "Chat" }).getByRole("heading", {
+      name: "Acme Bitcoin",
+    }),
   ).toBeVisible();
-  await page
-    .getByLabel("Messaggio community BitPolito")
-    .fill("Perfetto, aggiorniamo la timeline.");
-  await page
-    .getByRole("button", { name: "Invia messaggio a BitPolito" })
-    .click();
-  await expect(page.locator(".form-notice[role='status']")).toContainText(
-    "Messaggio cifrato inviato a BitPolito",
-  );
-  await expect(
-    page.getByText("Perfetto, aggiorniamo la timeline."),
-  ).toBeVisible();
+  await page.getByRole("dialog", { name: "Chat" }).getByLabel("Chiudi messaggi").last().click();
 
-  await page
-    .getByLabel("Nota allo sponsor")
-    .fill("Il brief è ora in revisione.");
-  await page.getByRole("button", { name: "Invia aggiornamento" }).click();
-  await expect(page.locator(".form-notice[role='status']")).toContainText(
-    "Aggiornamento cifrato inviato",
-  );
-
-  await page
-    .getByLabel("Risposta sponsor Lightning launch")
-    .fill("Sì, verifichiamo il calendario.");
-  await page.getByRole("button", { name: "Invia risposta sponsor" }).click();
-  await expect(page.locator(".form-notice[role='status']")).toContainText(
-    "Messaggio cifrato inviato allo sponsor",
-  );
+  await page.getByRole("button", { name: "Apri chat community" }).first().click();
+  await expect(page.getByRole("dialog", { name: "Chat" })).toBeVisible();
   await expect(
-    page.getByText("Sì, verifichiamo il calendario."),
+    page.getByRole("dialog", { name: "Chat" }).getByRole("heading", {
+      name: "BitPolito",
+    }),
   ).toBeVisible();
 });
 
-test("remembers proposals already forwarded after reload", async ({ page }) => {
+test("keeps the Agency dashboard summary-only after reload", async ({ page }) => {
   await seedNip07Session(page, agencyPubkey);
   await page.goto("/it/dashboard/agency/");
   await page.getByRole("tab", { name: /Campagne ricevute/ }).click();
-  await page
-    .getByRole("button", { name: "Inoltra proposta" })
-    .first()
-    .click();
+  await expect(
+    page.getByRole("button", { name: "Gestisci nella chat sponsor" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Inoltra proposta" })).toHaveCount(
+    0,
+  );
   await page.reload();
   await page.getByRole("tab", { name: /Campagne ricevute/ }).click();
 
   await expect(
-    page.getByRole("button", { name: "Inoltrata" }).first(),
-  ).toBeDisabled();
+    page.getByRole("button", { name: "Gestisci nella chat sponsor" }),
+  ).toBeVisible();
 });

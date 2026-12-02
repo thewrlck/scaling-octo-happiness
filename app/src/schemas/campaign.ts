@@ -3,6 +3,14 @@ import { protocolSchemas } from "@/config/protocol";
 
 const hex64Schema = z.string().regex(/^[a-f0-9]{64}$/);
 const timestampSchema = z.number().int().nonnegative();
+export const workflowChatMetaSchema = z
+  .object({
+    activityId: z.string().uuid(),
+    conversationId: z.string().min(1).max(140),
+    recipientPubkey: hex64Schema,
+    createdAt: timestampSchema,
+  })
+  .strict();
 
 export const campaignStatusSchema = z.enum([
   "submitted",
@@ -60,6 +68,7 @@ export const campaignPayloadSchema = z
     allocationMode: z.enum(["agency", "custom"]),
     communities: z.array(campaignCommunitySchema).min(1).max(100),
     status: campaignStatusSchema,
+    chat: workflowChatMetaSchema.optional(),
   })
   .strict();
 
@@ -81,6 +90,7 @@ export const proposalPayloadSchema = z
       })
       .strict(),
     status: z.literal("contacted"),
+    chat: workflowChatMetaSchema.optional(),
   })
   .strict();
 
@@ -90,9 +100,38 @@ export const proposalResponsePayloadSchema = z
     version: z.literal(1),
     campaignId: z.string().min(1).max(200),
     proposalWrapId: hex64Schema,
-    status: z.enum(["accepted", "declined"]),
+    status: z.enum(["accepted", "declined", "countered"]),
+    channelPrices: z
+      .array(
+        z
+          .object({
+            channel: z.string().min(1).max(100),
+            sats: z.number().int().positive(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(50)
+      .optional(),
+    chat: workflowChatMetaSchema.optional(),
   })
-  .strict();
+  .strict()
+  .superRefine((payload, context) => {
+    if (payload.status === "countered" && !payload.channelPrices) {
+      context.addIssue({
+        code: "custom",
+        path: ["channelPrices"],
+        message: "Counteroffers require channel prices",
+      });
+    }
+    if (payload.status !== "countered" && payload.channelPrices) {
+      context.addIssue({
+        code: "custom",
+        path: ["channelPrices"],
+        message: "Channel prices are only valid for counteroffers",
+      });
+    }
+  });
 
 export const campaignUpdatePayloadSchema = z
   .object({
@@ -104,6 +143,7 @@ export const campaignUpdatePayloadSchema = z
     communityStatuses: z
       .record(hex64Schema, communityCampaignStatusSchema)
       .optional(),
+    chat: workflowChatMetaSchema.optional(),
   })
   .strict();
 
@@ -114,6 +154,7 @@ export const campaignMessagePayloadSchema = z
     campaignId: z.string().min(1).max(200),
     text: z.string().min(1).max(4_000),
     sentAt: timestampSchema,
+    chat: workflowChatMetaSchema.optional(),
   })
   .strict();
 
@@ -125,6 +166,7 @@ export const proposalMessagePayloadSchema = z
     communityPubkey: hex64Schema,
     text: z.string().min(1).max(4_000),
     sentAt: timestampSchema,
+    chat: workflowChatMetaSchema.optional(),
   })
   .strict();
 
@@ -142,6 +184,15 @@ export const sponsorInboxPayloadSchema = z.discriminatedUnion("schema", [
 
 export const communityInboxPayloadSchema = z.discriminatedUnion("schema", [
   proposalPayloadSchema,
+  proposalMessagePayloadSchema,
+]);
+
+export const workflowInboxPayloadSchema = z.discriminatedUnion("schema", [
+  campaignPayloadSchema,
+  proposalPayloadSchema,
+  proposalResponsePayloadSchema,
+  campaignUpdatePayloadSchema,
+  campaignMessagePayloadSchema,
   proposalMessagePayloadSchema,
 ]);
 
@@ -163,3 +214,4 @@ export type CampaignMessagePayload = z.infer<
 export type ProposalMessagePayload = z.infer<
   typeof proposalMessagePayloadSchema
 >;
+export type WorkflowInboxPayload = z.infer<typeof workflowInboxPayloadSchema>;

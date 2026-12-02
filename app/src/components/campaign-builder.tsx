@@ -5,10 +5,13 @@ import { useEffect, useState } from "react";
 import { Check, LockKeyhole, Send, Trash2 } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { useSigner } from "@/nostr/signer-context";
-import { createCampaignGiftWrap } from "@/nostr/campaign-events";
-import { publishPrivateEvent } from "@/nostr/publish";
+import { publishWorkflowEvent } from "@/nostr/workflow-events";
 import { siteConfig } from "@/config/site";
-import { protocolNamespace, protocolSchemas } from "@/config/protocol";
+import {
+  protocolNamespace,
+  protocolSchemas,
+  protocolSubjects,
+} from "@/config/protocol";
 import {
   campaignPayloadSchema,
   type CampaignPayload,
@@ -264,14 +267,15 @@ export function CampaignBuilder({ locale }: { locale: Locale }) {
     });
 
     try {
-      const wrapped = await createCampaignGiftWrap(payload, {
-        pubkey: signer.session.pubkey,
-        encrypt: signer.encrypt,
-        signEvent: signer.signEvent,
-      });
-      const result = await publishPrivateEvent(
-        wrapped,
+      const { result } = await publishWorkflowEvent(
+        payload,
+        {
+          pubkey: signer.session.pubkey,
+          encrypt: signer.encrypt,
+          signEvent: signer.signEvent,
+        },
         siteConfig.agencyPubkey,
+        protocolSubjects.campaign,
       );
       appendCampaignCache(payload);
       window.localStorage.removeItem(campaignDraftKey);

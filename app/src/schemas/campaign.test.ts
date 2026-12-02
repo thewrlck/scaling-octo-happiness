@@ -3,6 +3,7 @@ import {
   agencyInboxPayloadSchema,
   campaignMessagePayloadSchema,
   campaignPayloadSchema,
+  proposalResponsePayloadSchema,
 } from "./campaign";
 
 const validPubkey =
@@ -83,6 +84,43 @@ describe("campaign payload schemas", () => {
             status: "pending",
           },
         ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it("accepts private channel prices in a counteroffer", () => {
+    expect(
+      proposalResponsePayloadSchema.safeParse({
+        schema: "satsagency.proposal-response",
+        version: 1,
+        campaignId: "campaign-1",
+        proposalWrapId: "1".repeat(64),
+        status: "countered",
+        channelPrices: [
+          { channel: "meetup", sats: 1_500_000 },
+          { channel: "newsletter", sats: 500_000 },
+        ],
+      }).success,
+    ).toBe(true);
+
+    expect(
+      proposalResponsePayloadSchema.safeParse({
+        schema: "satsagency.proposal-response",
+        version: 1,
+        campaignId: "campaign-1",
+        proposalWrapId: "1".repeat(64),
+        status: "countered",
+        channelPrices: [{ channel: "meetup", sats: 0 }],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      proposalResponsePayloadSchema.safeParse({
+        schema: "satsagency.proposal-response",
+        version: 1,
+        campaignId: "campaign-1",
+        proposalWrapId: "1".repeat(64),
+        status: "countered",
       }).success,
     ).toBe(false);
   });

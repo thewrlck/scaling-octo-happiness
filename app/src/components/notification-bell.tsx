@@ -6,7 +6,11 @@ import { Bell, BellRing, Check, MessageCircle, X } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { useSigner } from "@/nostr/signer-context";
 import { siteConfig } from "@/config/site";
-import { useChat } from "./chat-context";
+import {
+  useChat,
+  workflowActivityId,
+  workflowActivityPeer,
+} from "./chat-context";
 
 export function NotificationBell({ locale }: { locale: Locale }) {
   const signer = useSigner();
@@ -121,6 +125,55 @@ export function NotificationBell({ locale }: { locale: Locale }) {
                           hour: "2-digit",
                           minute: "2-digit",
                         }).format(new Date(message.payload.sentAt * 1000))}
+                      </time>
+                    </button>
+                  );
+                })}
+              {chat.activities
+                .filter(
+                  (activity) =>
+                    activity.sender !== signer.session?.pubkey &&
+                    !chat.readIds.has(workflowActivityId(activity)),
+                )
+                .map((activity) => {
+                  const peer = workflowActivityPeer(
+                    activity,
+                    signer.session!.pubkey,
+                  );
+                  const sender =
+                    activity.sender === siteConfig.agencyPubkey
+                      ? "Sats Agency"
+                      : `${activity.sender.slice(0, 12)}…`;
+                  return (
+                    <button
+                      type="button"
+                      key={workflowActivityId(activity)}
+                      onClick={() => {
+                        if (peer) chat.openChat(peer);
+                        setOpen(false);
+                      }}
+                    >
+                      <span className="notification-item-icon">
+                        <MessageCircle size={18} />
+                      </span>
+                      <span>
+                        <strong>{sender}</strong>
+                        <small>
+                          {locale === "it"
+                            ? "Nuovo aggiornamento privato"
+                            : "New private update"}
+                        </small>
+                      </span>
+                      <time>
+                        {new Intl.DateTimeFormat(locale, {
+                          hour: "2-digit",
+                          minute: "2-digit",
+                        }).format(
+                          new Date(
+                            (activity.payload.chat?.createdAt ??
+                              activity.createdAt) * 1000,
+                          ),
+                        )}
                       </time>
                     </button>
                   );

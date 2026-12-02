@@ -2364,6 +2364,123 @@ a {
   font-size: 10px;
 }
 
+.workflow-message {
+  width: min(88%, 620px);
+  max-width: min(88%, 620px);
+}
+
+.workflow-card {
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+}
+
+.workflow-card strong {
+  color: var(--violet);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.workflow-card h3,
+.workflow-card p {
+  margin: 0;
+}
+
+.workflow-card p {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.88rem;
+}
+
+.messenger-message.outgoing .workflow-card p {
+  background: transparent;
+  color: var(--ink-muted);
+}
+
+.workflow-card span {
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.workflow-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 5px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.workflow-actions label {
+  flex: 1 1 150px;
+}
+
+.workflow-actions select {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper-muted);
+  color: var(--ink);
+}
+
+.workflow-quote-editor,
+.workflow-prices {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+}
+
+.workflow-quote-editor label,
+.workflow-prices span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.workflow-quote-editor input {
+  width: min(150px, 48%);
+  min-height: 34px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--paper-muted);
+  color: var(--ink);
+}
+
+.workflow-prices {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--paper-muted);
+}
+
+.workflow-prices span {
+  font-weight: 500;
+}
+
+.workflow-prices > strong {
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+}
+
+.workflow-accepted {
+  border-color: color-mix(in srgb, #39a96b 48%, var(--line));
+}
+
+.workflow-declined {
+  border-color: color-mix(in srgb, #df5555 48%, var(--line));
+}
+
 .messenger-composer {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 42px;

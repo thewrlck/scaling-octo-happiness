@@ -10,8 +10,7 @@ import {
 } from "@/nostr/private-messages";
 import { siteConfig } from "@/config/site";
 import { protocolSchemas, protocolSubjects } from "@/config/protocol";
-import { createCampaignGiftWrap } from "@/nostr/campaign-events";
-import { publishPrivateEvent } from "@/nostr/publish";
+import { publishWorkflowEvent } from "@/nostr/workflow-events";
 import type {
   ProposalMessagePayload,
   ProposalPayload,
@@ -38,6 +37,10 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
   const [sentMessages, setSentMessages] = useState<Record<string, string[]>>(
     {},
   );
+  const [quoteEditor, setQuoteEditor] = useState<string>();
+  const [channelPrices, setChannelPrices] = useState<
+    Record<string, Record<string, string>>
+  >({});
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
@@ -98,18 +101,20 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
 
   async function respond(
     message: PrivateMessage<ProposalPayload>,
-    status: "accepted" | "declined",
+    status: "accepted" | "declined" | "countered",
+    prices?: Array<{ channel: string; sats: number }>,
   ) {
     if (!signer.session) return;
     setNotice("");
     try {
-      const wrapped = await createCampaignGiftWrap(
+      await publishWorkflowEvent(
         {
            schema: protocolSchemas.proposalResponse,
           version: 1,
           campaignId: message.payload.campaignId,
           proposalWrapId: message.wrapId,
           status,
+          channelPrices: prices,
         },
         {
           pubkey: signer.session.pubkey,
@@ -117,14 +122,21 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
           signEvent: signer.signEvent,
         },
         siteConfig.agencyPubkey,
-         protocolSubjects.proposalResponse,
+        protocolSubjects.proposalResponse,
       );
-      await publishPrivateEvent(wrapped, siteConfig.agencyPubkey);
-      setAnswered(saveCommunityResponse(message.wrapId, status));
+      if (status !== "countered") {
+        setAnswered(saveCommunityResponse(message.wrapId, status));
+      } else {
+        setQuoteEditor(undefined);
+      }
       setNotice(
         locale === "it"
-          ? `Risposta cifrata inviata: ${status === "accepted" ? "proposta accettata" : "proposta rifiutata"}.`
-          : `Encrypted response sent: proposal ${status}.`,
+          ? status === "countered"
+            ? "Controproposta cifrata inviata a Sats Agency."
+            : `Risposta cifrata inviata: ${status === "accepted" ? "proposta accettata" : "proposta rifiutata"}.`
+          : status === "countered"
+            ? "Encrypted counteroffer sent to Sats Agency."
+            : `Encrypted response sent: proposal ${status}.`,
       );
     } catch (cause) {
       setNotice(cause instanceof Error ? cause.message : "Response failed");
@@ -145,7 +157,7 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
         text,
         sentAt: unixNow(),
       };
-      const wrapped = await createCampaignGiftWrap(
+      await publishWorkflowEvent(
         payload,
         {
           pubkey: signer.session.pubkey,
@@ -153,9 +165,8 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
           signEvent: signer.signEvent,
         },
         siteConfig.agencyPubkey,
-       protocolSubjects.proposalMessage,
+        protocolSubjects.proposalMessage,
       );
-      await publishPrivateEvent(wrapped, siteConfig.agencyPubkey);
       setSentMessages((current) => ({
         ...current,
         [message.payload.campaignId]: [
@@ -198,6 +209,13 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
       <div className="community-proposals">
         {proposals.map((message) => {
           const response = answered[message.wrapId];
+          const prices = channelPrices[message.wrapId] ?? {};
+          const quoteComplete =
+            message.payload.community.channels.length > 0 &&
+            message.payload.community.channels.every((channel) => {
+              const value = Number(prices[channel]);
+              return Number.isSafeInteger(value) && value > 0;
+            });
           return (
             <article key={message.wrapId}>
               <div>
@@ -229,7 +247,7 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
                 </span>
               ) : (
                 <div className="proposal-actions">
-                  <button
+                   <button
                     className="button button-primary"
                     type="button"
                     onClick={() => respond(message, "accepted")}
@@ -243,9 +261,74 @@ export function CommunityInbox({ locale }: { locale: Locale }) {
                     onClick={() => respond(message, "declined")}
                   >
                     <X size={16} />
-                    {locale === "it" ? "Rifiuta" : "Decline"}
-                  </button>
-                </div>
+                     {locale === "it" ? "Rifiuta" : "Decline"}
+                   </button>
+                   <button
+                     className="button button-secondary"
+                     type="button"
+                     aria-expanded={quoteEditor === message.wrapId}
+                     onClick={() =>
+                       setQuoteEditor((current) =>
+                         current === message.wrapId
+                           ? undefined
+                           : message.wrapId,
+                       )
+                     }
+                   >
+                     {locale === "it"
+                       ? "Proponi prezzi"
+                       : "Propose prices"}
+                   </button>
+                   {quoteEditor === message.wrapId && (
+                     <div className="workflow-quote-editor">
+                       {message.payload.community.channels.map((channel) => (
+                         <label key={channel}>
+                           <span>{channel}</span>
+                           <input
+                             type="number"
+                             min="1"
+                             step="1"
+                             inputMode="numeric"
+                             aria-label={`${locale === "it" ? "Prezzo" : "Price"} ${channel} sats`}
+                             value={prices[channel] ?? ""}
+                             onChange={(event) =>
+                               setChannelPrices((current) => ({
+                                 ...current,
+                                 [message.wrapId]: {
+                                   ...(current[message.wrapId] ?? {}),
+                                   [channel]: event.target.value,
+                                 },
+                               }))
+                             }
+                             placeholder="sats"
+                           />
+                         </label>
+                       ))}
+                       <button
+                         className="button button-primary"
+                         type="button"
+                         disabled={!quoteComplete}
+                         onClick={() =>
+                           respond(
+                             message,
+                             "countered",
+                             message.payload.community.channels.map(
+                               (channel) => ({
+                                 channel,
+                                 sats: Number(prices[channel]),
+                               }),
+                             ),
+                           )
+                         }
+                       >
+                         <Send size={16} />
+                         {locale === "it"
+                           ? "Invia controproposta"
+                           : "Send counteroffer"}
+                       </button>
+                     </div>
+                   )}
+                 </div>
               )}
               <div className="proposal-negotiation">
                 <strong>

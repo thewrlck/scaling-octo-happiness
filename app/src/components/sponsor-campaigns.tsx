@@ -17,8 +17,7 @@ import type {
 import { sponsorInboxPayloadSchema } from "@/schemas/campaign";
 import { siteConfig } from "@/config/site";
 import { protocolSchemas, protocolSubjects } from "@/config/protocol";
-import { createCampaignGiftWrap } from "@/nostr/campaign-events";
-import { publishPrivateEvent } from "@/nostr/publish";
+import { publishWorkflowEvent } from "@/nostr/workflow-events";
 import { unixNow } from "@/lib/time";
 import { readCampaignCache } from "@/lib/campaign-cache";
 
@@ -115,7 +114,7 @@ export function SponsorCampaigns({ locale }: { locale: Locale }) {
         text,
         sentAt: unixNow(),
       };
-      const wrapped = await createCampaignGiftWrap(
+      await publishWorkflowEvent(
         payload,
         {
           pubkey: signer.session.pubkey,
@@ -123,9 +122,8 @@ export function SponsorCampaigns({ locale }: { locale: Locale }) {
           signEvent: signer.signEvent,
         },
         siteConfig.agencyPubkey,
-         protocolSubjects.campaignMessage,
+        protocolSubjects.campaignMessage,
       );
-      await publishPrivateEvent(wrapped, siteConfig.agencyPubkey);
       setSent((current) => ({
         ...current,
         [campaignId]: [...(current[campaignId] ?? []), text],

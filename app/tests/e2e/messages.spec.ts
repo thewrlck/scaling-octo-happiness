@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { seedNip07Session, testPubkey } from "./helpers/nostr";
+import { demoCommunities } from "../../src/fixtures/communities";
 
 const agencyPubkey =
   "7bf11759234327193da2da99a6ef1c3bab99f9aa8a044057ff9ec554e60478bc";
@@ -154,5 +155,186 @@ test("Agency can contact unverified communities and sponsors", async ({
   await page.getByRole("button", { name: "Invia messaggio" }).click();
   await expect(
     page.getByText("Possiamo parlare del profilo.", { exact: true }),
+  ).toBeVisible();
+});
+
+test("renders workflow requests and status updates inside the chat timeline", async ({
+  page,
+}) => {
+  const proposalActivityId = "44444444-4444-4444-8444-444444444444";
+  await seedNip07Session(page);
+  await page.addInitScript(
+    ({ agency, community, activityId }) => {
+      window.localStorage.setItem(
+        "satsagency-e2e-chat",
+        JSON.stringify({
+          activities: [
+            {
+              wrapId: "5".repeat(64),
+              sender: agency,
+              recipient: community,
+              subject: "satsagency:proposal:v1",
+              createdAt: 1_795_564_940,
+              payload: {
+                schema: "satsagency.proposal",
+                version: 1,
+                campaignId: "campaign-chat-card",
+                title: "Meetup Lightning",
+                objective:
+                  "Presentare un nuovo wallet durante il meetup della community.",
+                budget: { sats: 2500000 },
+                community: {
+                  pubkey: community,
+                  name: "Community test",
+                  channels: ["meetup"],
+                },
+                sponsor: { disclosed: false },
+                status: "contacted",
+                chat: {
+                  activityId,
+                  conversationId: `satsagency:${community}`,
+                  recipientPubkey: community,
+                  createdAt: 1_795_564_940,
+                },
+              },
+            },
+          ],
+        }),
+      );
+    },
+    {
+      agency: agencyPubkey,
+      community: testPubkey,
+      activityId: proposalActivityId,
+    },
+  );
+  await page.goto("/it/");
+
+  await expect(page.getByLabel("Notifiche").getByText("1")).toBeVisible();
+  await page.getByLabel("Notifiche").click();
+  await expect(page.getByText("Nuovo aggiornamento privato")).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Notifiche" })).not.toContainText(
+    "Meetup Lightning",
+  );
+  await page.getByText("Nuovo aggiornamento privato").click();
+
+  const chatDialog = page.getByRole("dialog", { name: "Chat" });
+  await expect(chatDialog).toBeVisible();
+  await expect(
+    chatDialog.locator(".workflow-card").getByText("Nuova proposta"),
+  ).toBeVisible();
+  await expect(chatDialog.getByText("Meetup Lightning")).toBeVisible();
+  await expect(chatDialog.getByText("2.500.000 sats")).toBeVisible();
+  await expect(page.getByLabel("Notifiche").getByText("1")).toHaveCount(0);
+
+  await chatDialog.getByRole("button", { name: "Proponi prezzi" }).click();
+  await chatDialog.getByLabel("Prezzo meetup sats").fill("1750000");
+  await chatDialog
+    .getByRole("button", { name: "Invia controproposta" })
+    .click();
+  const counteroffer = chatDialog
+    .locator(".workflow-card")
+    .filter({ hasText: "Nuova controproposta" });
+  await expect(counteroffer).toContainText("meetup");
+  await expect(counteroffer).toContainText("1.750.000 sats");
+  await expect(counteroffer).toContainText("Totale");
+  const storedBrowserData = await page.evaluate(() =>
+    JSON.stringify(window.localStorage),
+  );
+  expect(storedBrowserData).not.toContain("1750000");
+
+  await chatDialog.getByRole("button", { name: "Accetta" }).click();
+  await expect(
+    chatDialog.locator(".workflow-card").getByText("Proposta accettata"),
+  ).toBeVisible();
+});
+
+test("Agency updates and forwards a campaign from its chat card", async ({
+  page,
+}) => {
+  const activityId = "55555555-5555-4555-8555-555555555555";
+  await seedNip07Session(page, agencyPubkey);
+  await page.addInitScript(
+    ({ agency, sponsor, community, workflowId }) => {
+      window.localStorage.setItem(
+        "satsagency-e2e-chat",
+        JSON.stringify({
+          activities: [
+            {
+              wrapId: "6".repeat(64),
+              sender: sponsor,
+              recipient: agency,
+              subject: "satsagency:campaign:v1",
+              createdAt: 1_795_564_950,
+              payload: {
+                schema: "satsagency.campaign",
+                version: 1,
+                id: "campaign-agency-chat",
+                createdAt: 1_795_564_950,
+                sponsor: {
+                  company: "Acme Bitcoin",
+                  contact: "sponsor@example.com",
+                },
+                title: "Agency chat campaign",
+                objective: "Coordinate the campaign entirely in private chat.",
+                budget: { sats: 4_000_000 },
+                communities: [
+                  {
+                    pubkey: community.pubkey,
+                    name: community.name,
+                    allocation: 100,
+                    channels: ["meetup"],
+                    status: "pending",
+                  },
+                ],
+                allocationMode: "equal",
+                status: "submitted",
+                chat: {
+                  activityId: workflowId,
+                  conversationId: `satsagency:${sponsor}`,
+                  recipientPubkey: agency,
+                  createdAt: 1_795_564_950,
+                },
+              },
+            },
+          ],
+        }),
+      );
+    },
+    {
+      agency: agencyPubkey,
+      sponsor: testPubkey,
+      community: demoCommunities[0],
+      workflowId: activityId,
+    },
+  );
+  await page.goto("/it/");
+  await page.getByLabel("Notifiche").click();
+  await page.getByText("Nuovo aggiornamento privato").click();
+
+  const chatDialog = page.getByRole("dialog", { name: "Chat" });
+  const campaignCard = chatDialog
+    .locator(".workflow-card")
+    .filter({ hasText: "Agency chat campaign" });
+  await campaignCard.getByLabel("Nuovo stato").selectOption("negotiating");
+  await campaignCard.getByRole("button", { name: "Aggiorna stato" }).click();
+  await expect(
+    chatDialog.locator(".workflow-card").filter({ hasText: "negotiating" }),
+  ).toBeVisible();
+
+  await campaignCard
+    .getByRole("button", { name: `Inoltra a ${demoCommunities[0].name}` })
+    .click();
+  const back = chatDialog.getByLabel("Torna alle conversazioni");
+  if (await back.isVisible()) await back.click();
+  await chatDialog
+    .locator(".messenger-contacts")
+    .getByRole("button", { name: new RegExp(demoCommunities[0].name) })
+    .click();
+  await expect(
+    chatDialog.locator(".workflow-card").filter({ hasText: "Agency chat campaign" }),
+  ).toBeVisible();
+  await expect(
+    chatDialog.locator(".workflow-card").getByText("Nuova proposta"),
   ).toBeVisible();
 });

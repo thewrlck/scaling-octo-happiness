@@ -260,7 +260,9 @@ export function SignerProvider({ children }: { children: ReactNode }) {
         const nostr = window.nostr;
         if (!nostr) throw new Error("NIP-07_EXTENSION_MISSING");
         const activePubkey = await requireActiveNip07Identity(session.pubkey);
-        const signed = await nostr.signEvent(template);
+        const signed = await (
+          nostr.signEvent as (event: EventTemplate) => Promise<Event>
+        )(template);
         if (signed.pubkey !== activePubkey) {
           throw new Error("SIGNER_IDENTITY_MISMATCH");
         }

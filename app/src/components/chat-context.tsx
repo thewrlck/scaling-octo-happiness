@@ -34,13 +34,26 @@ import {
   type ChatMessagePayload,
   type ChatReadPayload,
 } from "@/schemas/chat";
+import {
+  workflowInboxPayloadSchema,
+  type WorkflowInboxPayload,
+} from "@/schemas/campaign";
+import { z } from "zod";
+import { publishWorkflowEvent } from "@/nostr/workflow-events";
 
-type ChatMessage = PrivateMessage<ChatMessagePayload>;
+export type ChatMessage = PrivateMessage<ChatMessagePayload>;
 type ChatReceipt = PrivateMessage<ChatReadPayload>;
+export type WorkflowActivity = PrivateMessage<WorkflowInboxPayload>;
+const timelinePayloadSchema = z.union([
+  chatInboxPayloadSchema,
+  workflowInboxPayloadSchema,
+]);
+type TimelinePayload = z.infer<typeof timelinePayloadSchema>;
 
 type ChatContextValue = {
   messages: ChatMessage[];
   receipts: ChatReceipt[];
+  activities: WorkflowActivity[];
   unreadCount: number;
   readIds: Set<string>;
   sending: boolean;
@@ -49,6 +62,11 @@ type ChatContextValue = {
   openChat(peerPubkey?: string): void;
   closeChat(): void;
   send(peerPubkey: string, text: string): Promise<void>;
+  sendWorkflow(
+    peerPubkey: string,
+    subject: string,
+    payload: WorkflowInboxPayload,
+  ): Promise<void>;
   markConversationRead(conversationId: string): Promise<void>;
   requestNotifications(): Promise<NotificationPermission | "unsupported">;
 };
@@ -107,10 +125,82 @@ function isAllowedMessage(
   );
 }
 
+const workflowSubjects = new Map<string, string>([
+  [protocolSchemas.campaign, protocolSubjects.campaign],
+  [protocolSchemas.proposal, protocolSubjects.proposal],
+  [protocolSchemas.proposalResponse, protocolSubjects.proposalResponse],
+  [protocolSchemas.campaignUpdate, protocolSubjects.campaignUpdate],
+  [protocolSchemas.campaignMessage, protocolSubjects.campaignMessage],
+  [protocolSchemas.proposalMessage, protocolSubjects.proposalMessage],
+]);
+
+export function workflowActivityId(message: WorkflowActivity) {
+  return message.payload.chat?.activityId ?? message.wrapId;
+}
+
+export function workflowActivityPeer(
+  message: WorkflowActivity,
+  viewerPubkey: string,
+) {
+  if (message.payload.chat) {
+    return chatPeer(
+      viewerPubkey,
+      message.sender,
+      message.payload.chat.recipientPubkey,
+    );
+  }
+
+  const directPeer = chatPeer(
+    viewerPubkey,
+    message.sender,
+    message.recipient,
+  );
+  if (directPeer && directPeer !== viewerPubkey) return directPeer;
+
+  // Legacy sender copies were wrapped to the sender itself and had no chat
+  // metadata. Recover the hub peer where the payload still identifies it.
+  if (message.sender === viewerPubkey && message.recipient === viewerPubkey) {
+    if (viewerPubkey !== siteConfig.agencyPubkey) {
+      return siteConfig.agencyPubkey;
+    }
+    if ("community" in message.payload) {
+      return message.payload.community.pubkey;
+    }
+    if ("communityPubkey" in message.payload) {
+      return message.payload.communityPubkey;
+    }
+  }
+  return null;
+}
+
+function isAllowedWorkflowActivity(
+  message: WorkflowActivity,
+  viewerPubkey: string,
+) {
+  const expectedSubject = workflowSubjects.get(message.payload.schema);
+  const peer = workflowActivityPeer(message, viewerPubkey);
+  if (
+    !expectedSubject ||
+    message.subject !== expectedSubject ||
+    !peer ||
+    !canChat(viewerPubkey, peer)
+  ) {
+    return false;
+  }
+  return (
+    !message.payload.chat ||
+    message.payload.chat.conversationId ===
+      chatConversationId(
+        viewerPubkey === siteConfig.agencyPubkey ? peer : viewerPubkey,
+      )
+  );
+}
+
 export function ChatProvider({ children }: { children: ReactNode }) {
   const signer = useSigner();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [receipts, setReceipts] = useState<ChatReceipt[]>([]);
+  const [activities, setActivities] = useState<WorkflowActivity[]>([]);
   const [readIds, setReadIds] = useState<Set<string>>(new Set());
   const [sending, setSending] = useState(false);
   const [dockOpen, setDockOpen] = useState(false);
@@ -158,12 +248,60 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const addTimelineMessage = useCallback(
+    (
+      message: PrivateMessage<TimelinePayload>,
+      notify: boolean,
+      viewerPubkey: string,
+    ) => {
+      if (
+        message.payload.schema === protocolSchemas.chatMessage ||
+        message.payload.schema === protocolSchemas.chatRead
+      ) {
+        addInboxMessage(
+          message as PrivateMessage<ChatInboxPayload>,
+          notify,
+          viewerPubkey,
+        );
+        return;
+      }
+      const activity = message as WorkflowActivity;
+      if (!isAllowedWorkflowActivity(activity, viewerPubkey)) return;
+      const id = workflowActivityId(activity);
+      setActivities((current) =>
+        current.some((item) => workflowActivityId(item) === id)
+          ? current
+          : [...current, activity].sort(
+              (a, b) =>
+                (a.payload.chat?.createdAt ?? a.createdAt) -
+                (b.payload.chat?.createdAt ?? b.createdAt),
+            ),
+      );
+      if (
+        notify &&
+        activity.sender !== viewerPubkey &&
+        typeof Notification !== "undefined" &&
+        Notification.permission === "granted"
+      ) {
+        new Notification("Nuovo aggiornamento privato", {
+          body:
+            activity.sender === siteConfig.agencyPubkey
+              ? "Mittente: Sats Agency"
+              : `Mittente: ${activity.sender.slice(0, 10)}…`,
+          tag: activity.payload.chat?.conversationId ?? id,
+        });
+      }
+    },
+    [addInboxMessage],
+  );
+
   useEffect(() => {
     const viewerPubkey = signer.session?.pubkey;
     if (!viewerPubkey || signer.session?.type === "nip55") {
       queueMicrotask(() => {
         setMessages([]);
         setReceipts([]);
+        setActivities([]);
         setReadIds(new Set());
       });
       return;
@@ -177,10 +315,14 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         window.localStorage.getItem("satsagency-e2e-chat") ?? "{}",
       ) as {
         messages?: Array<PrivateMessage<ChatInboxPayload>>;
+        activities?: Array<PrivateMessage<WorkflowInboxPayload>>;
       };
       queueMicrotask(() => {
         for (const message of fixture.messages ?? []) {
           addInboxMessage(message, false, viewerPubkey);
+        }
+        for (const activity of fixture.activities ?? []) {
+          addTimelineMessage(activity, false, viewerPubkey);
         }
       });
       return;
@@ -189,12 +331,12 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     void fetchInboxMessages(
       viewerPubkey,
       signer.decrypt,
-      (payload) => chatInboxPayloadSchema.parse(payload),
+      (payload) => timelinePayloadSchema.parse(payload),
     )
       .then((items) => {
         if (disposed) return;
         for (const message of items) {
-          addInboxMessage(message, false, viewerPubkey);
+          addTimelineMessage(message, false, viewerPubkey);
         }
       })
       .catch(() => undefined);
@@ -202,9 +344,9 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     void subscribeInboxMessages(
       viewerPubkey,
       signer.decrypt,
-      (payload) => chatInboxPayloadSchema.parse(payload),
+      (payload) => timelinePayloadSchema.parse(payload),
       (message, live) => {
-        if (!disposed) addInboxMessage(message, live, viewerPubkey);
+        if (!disposed) addTimelineMessage(message, live, viewerPubkey);
       },
     ).then((close) => {
       if (disposed) close();
@@ -217,6 +359,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     };
   }, [
     addInboxMessage,
+    addTimelineMessage,
     signer.decrypt,
     signer.session?.pubkey,
     signer.session?.type,
@@ -262,6 +405,51 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const sendWorkflow = useCallback(
+    async (
+      peerPubkey: string,
+      subject: string,
+      payload: WorkflowInboxPayload,
+    ) => {
+      if (!signer.session || signer.session.type === "nip55") {
+        throw new Error("CHAT_SIGNER_REQUIRED");
+      }
+      setSending(true);
+      try {
+        const sent = await publishWorkflowEvent(
+          payload,
+          {
+            pubkey: signer.session.pubkey,
+            encrypt: signer.encrypt,
+            signEvent: signer.signEvent,
+          },
+          peerPubkey,
+          subject,
+        );
+        addTimelineMessage(
+          {
+            wrapId: sent.wrapId,
+            sender: signer.session.pubkey,
+            recipient: peerPubkey,
+            subject,
+            createdAt: sent.payload.chat.createdAt,
+            payload: sent.payload,
+          },
+          false,
+          signer.session.pubkey,
+        );
+      } finally {
+        setSending(false);
+      }
+    },
+    [
+      addTimelineMessage,
+      signer.encrypt,
+      signer.session,
+      signer.signEvent,
+    ],
+  );
+
   const markConversationRead = useCallback(
     async (conversationId: string) => {
       if (!signer.session || signer.session.type === "nip55") return;
@@ -271,17 +459,51 @@ export function ChatProvider({ children }: { children: ReactNode }) {
           message.payload.conversationId === conversationId &&
           !readIds.has(message.payload.id),
       );
-      if (unread.length === 0) return;
+      const unreadActivities = activities.filter((activity) => {
+        const peer = workflowActivityPeer(activity, signer.session!.pubkey);
+        return (
+          activity.sender !== signer.session?.pubkey &&
+          peer &&
+          chatConversationId(
+            signer.session?.pubkey === siteConfig.agencyPubkey
+              ? peer
+              : signer.session!.pubkey,
+          ) === conversationId &&
+          !readIds.has(workflowActivityId(activity))
+        );
+      });
+      if (unread.length === 0 && unreadActivities.length === 0) return;
 
       const next = new Set(readIds);
       for (const message of unread) next.add(message.payload.id);
+      for (const activity of unreadActivities) {
+        next.add(workflowActivityId(activity));
+      }
       setReadIds(next);
       window.localStorage.setItem(
         storageKey(signer.session.pubkey),
         JSON.stringify([...next]),
       );
       await Promise.allSettled(
-        unread.map((message) =>
+        [
+          ...unread.map((message) =>
+            sendChatReadReceipt(
+              {
+                pubkey: signer.session!.pubkey,
+                encrypt: signer.encrypt,
+                signEvent: signer.signEvent,
+              },
+              message.sender,
+              {
+                conversationId,
+                messageId: message.payload.id,
+              },
+            ),
+          ),
+          ...unreadActivities.flatMap((message) => {
+            const messageId = message.payload.chat?.activityId;
+            if (!messageId) return [];
+            return [
           sendChatReadReceipt(
             {
               pubkey: signer.session!.pubkey,
@@ -291,13 +513,16 @@ export function ChatProvider({ children }: { children: ReactNode }) {
             message.sender,
             {
               conversationId,
-              messageId: message.payload.id,
+              messageId,
             },
           ),
-        ),
+            ];
+          }),
+        ],
       );
     },
     [
+      activities,
       messages,
       readIds,
       signer.encrypt,
@@ -312,14 +537,20 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         (message) =>
           message.sender !== signer.session?.pubkey &&
           !readIds.has(message.payload.id),
+      ).length +
+      activities.filter(
+        (activity) =>
+          activity.sender !== signer.session?.pubkey &&
+          !readIds.has(workflowActivityId(activity)),
       ).length,
-    [messages, readIds, signer.session?.pubkey],
+    [activities, messages, readIds, signer.session?.pubkey],
   );
 
   const value = useMemo<ChatContextValue>(
     () => ({
       messages,
       receipts,
+      activities,
       unreadCount,
       readIds,
       sending,
@@ -333,6 +564,7 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         setDockOpen(false);
       },
       send,
+      sendWorkflow,
       markConversationRead,
       async requestNotifications() {
         if (typeof Notification === "undefined") return "unsupported";
@@ -342,11 +574,13 @@ export function ChatProvider({ children }: { children: ReactNode }) {
     [
       markConversationRead,
       messages,
+      activities,
       dockOpen,
       preferredPeer,
       readIds,
       receipts,
       send,
+      sendWorkflow,
       sending,
       unreadCount,
     ],
